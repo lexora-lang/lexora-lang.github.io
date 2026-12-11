@@ -332,8 +332,40 @@
       }
     }
   };
+    const RANKS = [
+    { min: 0, name: '🏅 Новичок', next: 150, nextName: 'Ученик' },
+    { min: 150, name: '📘 Ученик', next: 400, nextName: 'Практик' },
+    { min: 400, name: '🎯 Практик', next: 800, nextName: 'Знаток' },
+    { min: 800, name: '🧠 Знаток', next: 1500, nextName: 'Эрудит' },
+    { min: 1500, name: '🔥 Эрудит', next: 2500, nextName: 'Полиглот' },
+    { min: 2500, name: '🌍 Полиглот', next: 4000, nextName: 'Эксперт' },
+    { min: 4000, name: '💎 Эксперт', next: 6500, nextName: 'Мастер Lexora' },
+    { min: 6500, name: '👑 Мастер Lexora', next: 10000, nextName: 'Легенда' },
+    { min: 10000, name: '🚀 Легенда Lexora', next: 15000, nextName: 'Грандмастер' },
+    { min: 15000, name: '⚡ Грандмастер', next: 22000, nextName: 'Хранитель слов' },
+    { min: 22000, name: '🏛️ Хранитель слов', next: 30000, nextName: 'Абсолют Lexora' },
+    { min: 30000, name: '🌌 Абсолют Lexora', next: null, nextName: '' }
+  ];
 
-  global.Lexora = { sb: sb, Auth: Auth, Content: Content };
+  function getRankInfo(xp) {
+    const val = Number(xp || 0);
+    let cur = RANKS[0];
+    for (let i = 0; i < RANKS.length; i++) {
+      if (val >= RANKS[i].min) cur = RANKS[i];
+    }
+    const pct = cur.next
+      ? Math.min(100, Math.round(((val - cur.min) / (cur.next - cur.min)) * 100))
+      : 100;
+    return {
+      current: cur.name,
+      nextName: cur.nextName,
+      nextXp: cur.next,
+      progressPct: pct
+    };
+  }
+
+    global.Lexora = { sb: sb, Auth: Auth, Content: Content, RANKS: RANKS, getRankInfo: getRankInfo };
+
 })(window);
 
 window.LexoraTTS = (function () {

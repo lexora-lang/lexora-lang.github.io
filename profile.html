@@ -100,12 +100,14 @@
           </div>
         </div>
 
-        <div id="ownerActions" style="display:flex; gap:8px; flex-wrap:wrap;">
+       <div id="ownerActions" style="display:flex; gap:8px; flex-wrap:wrap;">
+          <button class="btn btn-sm" id="syncAppBtn" onclick="syncWithApp()">📲 Синхронизировать с приложением</button>
           <button class="btn btn-accent btn-sm" onclick="LexoraUI.openAuthModal('migrate')">🔄 Перенести WSU</button>
           <button class="btn btn-sec btn-sm" onclick="openProfileSettingsModal()">⚙️ Настройки</button>
           <button class="btn btn-sec btn-sm" onclick="copyMyProfileLink()">🔗 Ссылка</button>
           <button class="btn btn-sec btn-sm" onclick="logoutProfile()">Выйти</button>
         </div>
+
 
         <div id="guestActions" class="hidden">
           <a id="guestChallengeBtn" href="duel.html" class="btn btn-accent btn-sm">⚔️ Вызвать на дуэль</a>
@@ -214,20 +216,28 @@
     document.documentElement.setAttribute('data-theme', 'light');
   }
 
-  function getRankProgress(xp) {
+    function getRankProgress(xp) {
+    const val = Number(xp || 0);
     const tiers = [
-      { min: 0, max: 150, title: 'Новичок', nextTitle: 'Ученик' },
-      { min: 150, max: 500, title: 'Ученик', nextTitle: 'Спринтер' },
-      { min: 500, max: 1800, title: 'Спринтер', nextTitle: 'Знаток' },
-      { min: 1800, max: 5000, title: 'Знаток', nextTitle: 'Мастер' },
-      { min: 5000, max: 15000, title: 'Мастер', nextTitle: 'Легенда' },
-      { min: 15000, max: 999999, title: 'Легенда', nextTitle: null }
+      { min: 0, max: 150, title: '🏅 Новичок', nextTitle: 'Ученик' },
+      { min: 150, max: 400, title: '📘 Ученик', nextTitle: 'Практик' },
+      { min: 400, max: 800, title: '🎯 Практик', nextTitle: 'Знаток' },
+      { min: 800, max: 1500, title: '🧠 Знаток', nextTitle: 'Эрудит' },
+      { min: 1500, max: 2500, title: '🔥 Эрудит', nextTitle: 'Полиглот' },
+      { min: 2500, max: 4000, title: '🌍 Полиглот', nextTitle: 'Эксперт' },
+      { min: 4000, max: 6500, title: '💎 Эксперт', nextTitle: 'Мастер Lexora' },
+      { min: 6500, max: 10000, title: '👑 Мастер Lexora', nextTitle: 'Легенда' },
+      { min: 10000, max: 15000, title: '🚀 Легенда Lexora', nextTitle: 'Грандмастер' },
+      { min: 15000, max: 22000, title: '⚡ Грандмастер', nextTitle: 'Хранитель слов' },
+      { min: 22000, max: 30000, title: '🏛️ Хранитель слов', nextTitle: 'Абсолют Lexora' },
+      { min: 30000, max: 9999999, title: '🌌 Абсолют Lexora', nextTitle: null }
     ];
-    const t = tiers.find(x => xp >= x.min && xp < x.max) || tiers[tiers.length - 1];
-    if (!t.nextTitle) return { title: t.title, nextTitle: null, pct: 100, label: `${xp} XP (Максимум)` };
-    const pct = Math.min(100, Math.max(4, Math.round(((xp - t.min) / (t.max - t.min)) * 100)));
-    return { title: t.title, nextTitle: t.nextTitle, pct, label: `${xp} / ${t.max} XP до «${t.nextTitle}»` };
+    const t = tiers.find(x => val >= x.min && val < x.max) || tiers[tiers.length - 1];
+    if (!t.nextTitle) return { title: t.title, nextTitle: null, pct: 100, label: `${val} XP • Максимальный ранг!` };
+    const pct = Math.min(100, Math.max(4, Math.round(((val - t.min) / (t.max - t.min)) * 100)));
+    return { title: t.title, nextTitle: t.nextTitle, pct, label: `${val} / ${t.max} XP до «${t.nextTitle}»` };
   }
+
 
   window.addEventListener('DOMContentLoaded', async () => {
     await window.LexoraUI.init();
@@ -274,7 +284,7 @@
     document.getElementById('profNickname').textContent = name;
     document.getElementById('profUserId').textContent = prof.public_code || 'WSU-0000';
     document.getElementById('profBioText').textContent = prof.bio || '';
-    document.getElementById('profRankBadge').textContent = `🏅 ${prog.title}`;
+    document.getElementById('profRankBadge').textContent = ` ${prog.title}`;
     document.getElementById('rankProgressLabel').textContent = prog.nextTitle ? `Следующее звание: ${prog.nextTitle}` : 'Достигнут высший ранг!';
     document.getElementById('rankNextTarget').textContent = prog.label;
     document.getElementById('rankProgressFill').style.width = `${prog.pct}%`;
@@ -336,7 +346,7 @@
     document.getElementById('profNickname').textContent = name;
     document.getElementById('profUserId').textContent = prof.public_code;
     document.getElementById('profBioText').textContent = prof.bio || '';
-    document.getElementById('profRankBadge').textContent = `🏅 ${prog.title}`;
+    document.getElementById('profRankBadge').textContent = ` ${prog.title}`;
     document.getElementById('statXp').textContent = `${prof.total_xp || 0} XP`;
     document.getElementById('statStreak').textContent = `${prof.streak_days || 1} дн.`;
     document.getElementById('statWins').textContent = prof.duel_wins || 0;
@@ -484,6 +494,55 @@
     navigator.clipboard.writeText(url);
     alert('Ссылка на ваш профиль скопирована!');
   }
+    async function syncWithApp() {
+    if (!myBundle?.authUser) return;
+    const btn = document.getElementById('syncAppBtn');
+    const origText = btn.textContent;
+    btn.disabled = true;
+    btn.textContent = '⏳ Синхронизация...';
+
+    try {
+      const uid = myBundle.authUser.id;
+      const [resUserProf, resProf] = await Promise.all([
+        window.Lexora.sb.from('user_profiles').select('*').eq('user_id', uid).maybeSingle(),
+        window.Lexora.sb.from('profiles').select('*').eq('id', uid).maybeSingle()
+      ]);
+
+      const up = resUserProf.data || {};
+      const pr = resProf.data || {};
+
+      const bestXp = Math.max(
+        Number(myBundle.profile?.total_xp || 0),
+        Number(up.total_xp || 0),
+        Number(pr.xp || 0)
+      );
+      const bestStreak = Math.max(
+        Number(myBundle.profile?.streak_days || 1),
+        Number(up.streak_days || 1),
+        Number(pr.streak || 1)
+      );
+
+      await Promise.all([
+        window.Lexora.sb.from('user_profiles').update({ total_xp: bestXp, streak_days: bestStreak, updated_at: new Date().toISOString() }).eq('user_id', uid),
+        window.Lexora.sb.from('profiles').update({ xp: bestXp, streak: bestStreak, updated_at: new Date().toISOString() }).eq('id', uid)
+      ]);
+
+      await window.LexoraUI.refreshAuthUI();
+      myBundle = window.LexoraUI.currentBundle;
+      if (myBundle?.profile) {
+        myBundle.profile.total_xp = bestXp;
+        myBundle.profile.streak_days = bestStreak;
+        await renderOwnDashboard(myBundle);
+      }
+      alert(`✅ Синхронизация с приложением завершена! Актуальный опыт: ${bestXp} XP`);
+    } catch (e) {
+      alert('Ошибка синхронизации: ' + (e?.message || 'проверьте интернет'));
+    } finally {
+      btn.disabled = false;
+      btn.textContent = origText;
+    }
+  }
+
 </script>
 </body>
 </html>
