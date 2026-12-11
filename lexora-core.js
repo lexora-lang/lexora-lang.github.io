@@ -8,31 +8,19 @@
   const SUPABASE_ANON_KEY = 'eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6ImxibXlhaXZ1cHJmZGV0ZHltaW9qIiwicm9sZSI6ImFub24iLCJpYXQiOjE3OTU2MjQ0MTAsImV4cCI6MjExMTIwMDQxMH0.N4322pYJVQGyRjtiNXg231XG_hvZvGqb-0GXjnWtzWE';
   const SESSION_KEY = 'lexora_auth_session_v2';
 
-  function getStoredSession() {
+    function getStoredSession() {
     try {
       const raw = localStorage.getItem(SESSION_KEY);
       if (!raw) return null;
       const s = JSON.parse(raw);
-      if (s.expires_at && Date.now() / 1000 > (s.expires_at - 60) && s.refresh_token) {
-        fetch(`${SUPABASE_URL}/auth/v1/token?grant_type=refresh_token`, {
-          method: 'POST',
-          headers: { 'apikey': SUPABASE_ANON_KEY, 'Content-Type': 'application/json' },
-          body: JSON.stringify({ refresh_token: s.refresh_token })
-        })
-          .then(r => r.ok ? r.json() : null)
-          .then(fresh => {
-            if (fresh && fresh.access_token) {
-              localStorage.setItem(SESSION_KEY, JSON.stringify({
-                ...fresh,
-                expires_at: Math.floor(Date.now() / 1000) + (fresh.expires_in || 3600)
-              }));
-            }
-          })
-          .catch(() => {});
+      if (s.expires_at && Date.now() / 1000 > (s.expires_at - 60)) {
+        saveSession(null);
+        return null;
       }
       return s;
     } catch (e) { return null; }
   }
+
 
   function saveSession(session) {
     if (!session) {
@@ -86,15 +74,23 @@
     single() { this.isSingle = true; return this; }
     maybeSingle() { this.isSingle = true; return this; }
 
-    async _exec() {
+        async _exec() {
       const qs = this.params.toString();
       const url = SUPABASE_URL + '/rest/v1/' + this.table + (qs ? '?' + qs : '');
       try {
-        const res = await fetch(url, {
+        let res = await fetch(url, {
           method: this.method,
           headers: getHeaders(this.headers),
           body: this.bodyData ? JSON.stringify(this.bodyData) : undefined
         });
+        if (res.status === 401 && getStoredSession()) {
+          saveSession(null);
+          res = await fetch(url, {
+            method: this.method,
+            headers: getHeaders(this.headers),
+            body: this.bodyData ? JSON.stringify(this.bodyData) : undefined
+          });
+        }
         const text = await res.text();
         const json = text ? JSON.parse(text) : null;
         if (!res.ok) return { data: null, error: { message: (json && (json.message || json.error)) || ('HTTP ' + res.status) } };
@@ -104,6 +100,7 @@
         return { data: null, error: { message: err.message } };
       }
     }
+
     then(resolve, reject) { return this._exec().then(resolve, reject); }
   }
 
@@ -167,6 +164,12 @@
 
   const Auth = {
     getSession: getStoredSession,
+        adminEmails: ['k07135586@gmail.com'],
+    isAdmin(email) {
+      const e = String(email || this.getSession()?.user?.email || '').toLowerCase().trim();
+      return this.adminEmails.includes(e);
+    },
+
 
     async signUp(emailOrObj, passwordArg, displayNameArg) {
       let email, password, username, displayName, targetLang;
