@@ -4,22 +4,40 @@
 (function (global) {
   'use strict';
 
-  const SUPABASE_URL = 'https://lbmyaivuprfdetdymioj.supabase.co/';
+  const SUPABASE_URL = 'https://lbmyaivuprfdetdymioj.supabase.co';
   const SUPABASE_ANON_KEY = 'eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6ImxibXlhaXZ1cHJmZGV0ZHltaW9qIiwicm9sZSI6ImFub24iLCJpYXQiOjE3OTU2MjQ0MTAsImV4cCI6MjExMTIwMDQxMH0.N4322pYJVQGyRjtiNXg231XG_hvZvGqb-0GXjnWtzWE';
   const SESSION_KEY = 'lexora_auth_session_v2';
 
     function getStoredSession() {
-    try {
-      const raw = localStorage.getItem(SESSION_KEY);
-      if (!raw) return null;
-      const s = JSON.parse(raw);
-      if (s.expires_at && Date.now() / 1000 > (s.expires_at - 60)) {
+  try {
+    const raw = localStorage.getItem(SESSION_KEY);
+    if (!raw) return null;
+    const s = JSON.parse(raw);
+    if (s.expires_at && Date.now() / 1000 > (s.expires_at - 60)) {
+      if (!s.refresh_token) {
         saveSession(null);
         return null;
       }
-      return s;
-    } catch (e) { return null; }
-  }
+      const baseUrl = SUPABASE_URL.replace(/\/+$/, '');
+      fetch(baseUrl + '/auth/v1/token?grant_type=refresh_token', {
+        method: 'POST',
+        headers: { 'apikey': SUPABASE_ANON_KEY, 'Content-Type': 'application/json' },
+        body: JSON.stringify({ refresh_token: s.refresh_token })
+      })
+        .then(r => {
+          if (!r.ok) { saveSession(null); return null; }
+          return r.json();
+        })
+        .then(fresh => {
+          if (fresh && fresh.access_token) saveSession(fresh);
+        })
+        .catch(() => {});
+      return null;
+    }
+    return s;
+  } catch (e) { return null; }
+}
+
 
 
   function saveSession(session) {
