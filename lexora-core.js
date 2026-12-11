@@ -253,6 +253,31 @@
     }
   };
   const Content = {
+   async getAvailableLanguages() {
+      const fallback = [
+        { code: 'en', name_ru: 'Английский', flag_emoji: '🇬🇧' },
+        { code: 'es', name_ru: 'Испанский', flag_emoji: '🇪🇸' },
+        { code: 'de', name_ru: 'Немецкий', flag_emoji: '🇩🇪' },
+        { code: 'fr', name_ru: 'Французский', flag_emoji: '🇫🇷' }
+      ];
+      try {
+        const res = await sb.from('languages').select('*').eq('is_active', true).order('sort_order');
+        if (res.data && res.data.length) return res.data;
+      } catch (e) {}
+      return fallback;
+    },
+
+    getLanguages() { return this.getAvailableLanguages(); },
+
+    async getLeaderboard(limitCount) {
+      const lim = limitCount || 20;
+      try {
+        const res = await sb.from('user_profiles').select('public_code, display_name, username, total_xp, streak_days').order('total_xp', { ascending: false }).limit(lim);
+        if (res.data && res.data.length) return res.data;
+      } catch (e) {}
+      return [];
+    },
+
     getActiveTargetLang() {
       return localStorage.getItem('lexora_target_lang') || localStorage.getItem('ws_target_lang') || 'en';
     },
@@ -355,6 +380,7 @@
       }
     }
   };
+
     const RANKS = [
     { min: 0, name: '🏅 Новичок', next: 150, nextName: 'Ученик' },
     { min: 150, name: '📘 Ученик', next: 400, nextName: 'Практик' },
