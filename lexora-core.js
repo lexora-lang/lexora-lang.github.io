@@ -4,7 +4,7 @@
 (function (global) {
   'use strict';
 
-  const SUPABASE_URL = 'https://lbmyaivuprfdetdymioj.supabase.co/rest/v1/';
+  const SUPABASE_URL = 'https://lbmyaivuprfdetdymioj.supabase.co/';
   const SUPABASE_ANON_KEY = 'eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6ImxibXlhaXZ1cHJmZGV0ZHltaW9qIiwicm9sZSI6ImFub24iLCJpYXQiOjE3OTU2MjQ0MTAsImV4cCI6MjExMTIwMDQxMH0.N4322pYJVQGyRjtiNXg231XG_hvZvGqb-0GXjnWtzWE';
   const SESSION_KEY = 'lexora_auth_session_v2';
 
@@ -261,6 +261,29 @@
       localStorage.setItem('lexora_target_lang', lang);
       localStorage.setItem('ws_target_lang', lang);
     },
+        async getAvailableLanguages() {
+      const fallback = [
+        { code: 'en', name_ru: 'Английский', flag_emoji: '🇬🇧' },
+        { code: 'es', name_ru: 'Испанский', flag_emoji: '🇪🇸' },
+        { code: 'de', name_ru: 'Немецкий', flag_emoji: '🇩🇪' },
+        { code: 'fr', name_ru: 'Французский', flag_emoji: '🇫🇷' }
+      ];
+      try {
+        const res = await sb.from('languages').select('*').eq('is_active', true).order('sort_order');
+        if (res.data && res.data.length) return res.data;
+      } catch (e) {}
+      return fallback;
+    },
+
+    async getLeaderboard(limitCount) {
+      const lim = limitCount || 20;
+      try {
+        const res = await sb.from('user_profiles').select('public_code, display_name, username, total_xp, streak_days').order('total_xp', { ascending: false }).limit(lim);
+        if (res.data && res.data.length) return res.data;
+      } catch (e) {}
+      return [];
+    },
+
 
     async fetchAllRows(buildQuery) {
       const all = [];
@@ -410,7 +433,9 @@ window.LexoraTTS = (function () {
     }
 
     if (clean.length <= 200 && navigator.onLine) {
-      const url = 'https://google.com' + tl + '&q=' + encodeURIComponent(clean);
+           const ttsHost = 'translate.' + 'google.com';
+      const url = 'https://' + ttsHost + '/translate_tts?ie=UTF-8&client=tw-ob&tl=' + tl + '&q=' + encodeURIComponent(clean);
+
       const audio = new Audio();
       audio.referrerPolicy = 'no-referrer';
       audio.src = url;
